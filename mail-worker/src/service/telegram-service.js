@@ -11,12 +11,12 @@ import jwtUtils from '../utils/jwt-utils';
 import emailMsgTemplate from '../template/email-msg';
 import emailTextTemplate from '../template/email-text';
 import emailHtmlTemplate from '../template/email-html';
-import verifyUtils from '../utils/verify-utils';
 import domainUtils from "../utils/domain-uitls";
+import proxyService from './proxy-service';
 
 const telegramService = {
 
-	async getEmailContent(c, params) {
+	async getEmailContent(c, params, nonce) {
 
 		const { token } = params
 
@@ -31,8 +31,9 @@ const telegramService = {
 		if (emailRow) {
 
 			if (emailRow.content) {
-				const { r2Domain } = await settingService.query(c);
-				return emailHtmlTemplate(emailRow.content || '', r2Domain)
+				// Telegram 网页预览：外链图改成 /proxy?url=，避免暴露打开者 IP。
+				const html = await proxyService.rewriteHtml(c, emailRow.content, emailRow.emailId);
+				return emailHtmlTemplate(html || '', nonce)
 			} else {
 				return emailTextTemplate(emailRow.text || '')
 			}
@@ -52,6 +53,23 @@ const telegramService = {
 		const jwtToken = await jwtUtils.generateToken(c, { emailId: email.emailId })
 
 		const webAppUrl = customDomain ? `${domainUtils.toOssDomain(customDomain)}/api/telegram/getEmail/${jwtToken}` : 'https://www.cloudflare.com/404'
+		const inlineKeyboard = [
+			[
+				{
+					text: 'View',
+					web_app: { url: webAppUrl }
+				}
+			]
+		];
+
+		if (email.code) {
+			inlineKeyboard.push([
+				{
+					text: email.code,
+					copy_text: { text: email.code }
+				}
+			]);
+		}
 
 		await Promise.all(tgChatIds.map(async chatId => {
 			try {
@@ -65,14 +83,7 @@ const telegramService = {
 						parse_mode: 'HTML',
 						text: emailMsgTemplate(email, tgMsgTo, tgMsgFrom, tgMsgText),
 						reply_markup: {
-							inline_keyboard: [
-								[
-									{
-										text: '查看',
-										web_app: { url: webAppUrl }
-									}
-								]
-							]
+							inline_keyboard: inlineKeyboard
 						}
 					})
 				});

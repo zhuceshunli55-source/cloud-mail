@@ -1,12 +1,24 @@
-import { parseHTML } from 'linkedom';
-import domainUtils from '../utils/domain-uitls';
+import { scanTags, renderTags } from '../utils/html-tags';
 
-export default function emailHtmlTemplate(html, domain) {
-
-	const { document } = parseHTML(html);
-	document.querySelectorAll('script').forEach(script => script.remove());
-	html = document.toString();
-	html = html.replace(/{{domain}}/g, domainUtils.toOssDomain(domain) + '/');
+export default function emailHtmlTemplate(html, nonce) {
+	html = html.replace(/{{domain}}/g, '/');
+	const tags = scanTags(html, (name, tail, closing) => !closing &&
+		(/^(script|iframe|object|embed|base|meta)$/.test(name) || /\b(?:on[\w-]*|srcdoc|href|src|action|formaction|poster|background)\s*=/i.test(tail)));
+	for (const tag of tags) {
+		if (/^(script|iframe|object|embed|base|meta)$/.test(tag.name)) {
+			tag.remove = true;
+			continue;
+		}
+		for (const [name, value] of tag.attrs) {
+			if (name.startsWith('on') || name === 'srcdoc' ||
+				(/^(href|src|xlink:href|action|formaction|poster|background)$/.test(name) &&
+					/^(javascript|vbscript):/i.test(value.replace(/[\x00-\x20]/g, '')))) {
+				tag.attrs.delete(name);
+			}
+		}
+	}
+	html = renderTags(html, tags);
+	const safeHtmlJson = JSON.stringify(html).replace(/</g, '\\u003C');
 
 	return `<!DOCTYPE html>
 <html lang='en' >
@@ -40,7 +52,7 @@ export default function emailHtmlTemplate(html, domain) {
         <div id='container' class='content-html'></div>
     </div>
 
-    <script>
+    <script nonce="${nonce}">
 
         function renderHTML(html) {
             const container = document.getElementById('container');
@@ -127,7 +139,7 @@ export default function emailHtmlTemplate(html, domain) {
         }
 
         // 使用示例
-        const exampleHtml = \`${html}\`;
+        const exampleHtml = ${safeHtmlJson};
 
         // 渲染HTML
         renderHTML(exampleHtml);

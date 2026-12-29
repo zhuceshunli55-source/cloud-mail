@@ -37,28 +37,6 @@ export function permsToRouter(permKeys) {
 }
 
 const routers = {
-    'email:send': [
-        {
-            path: '/sent',
-            name: 'send',
-            component: () => import('@/views/send/index.vue'),
-            meta: {
-                title: 'sent',
-                name: 'send',
-                menu: true
-            }
-        },
-        {
-            path: '/drafts',
-            name: 'draft',
-            component: () => import('@/views/draft/index.vue'),
-            meta: {
-                title: 'drafts',
-                name: 'draft',
-                menu: true
-            }
-        }
-    ],
     'user:query': [{
         path: '/all-users',
         name: 'user',
@@ -80,7 +58,7 @@ const routers = {
         }
     }],
     'setting:query': [{
-        path: '/system-setting',
+        path: '/system-settings',
         name: 'sys-setting',
         component: () => import('@/views/sys-setting/index.vue'),
         meta: {
@@ -110,7 +88,7 @@ const routers = {
         }
     }],
     'analysis:query': [{
-        path: '/analysis',
+        path: '/dashboard',
         name: 'analysis',
         component: () => import('@/views/analysis/index.vue'),
         meta: {
